@@ -1,0 +1,679 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FaceLock — Secure Entry</title>
+<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@300;400;500;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #050a0e;
+    --panel: #0a1520;
+    --border: #0d2a3a;
+    --cyan: #00d4ff;
+    --green: #00ff88;
+    --red: #ff2244;
+    --amber: #ffaa00;
+    --text: #c8e8f0;
+    --dim: #3a6070;
+    --glow-cyan: 0 0 20px rgba(0,212,255,0.4);
+    --glow-green: 0 0 20px rgba(0,255,136,0.4);
+    --glow-red: 0 0 20px rgba(255,34,68,0.4);
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Rajdhani', sans-serif;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    overflow-x: hidden;
+  }
+
+  /* Grid background */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(0,212,255,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,212,255,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .header {
+    width: 100%;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 20px 40px;
+    border-bottom: 1px solid var(--border);
+    position: relative;
+    z-index: 10;
+  }
+
+  .logo {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-size: 22px;
+    font-weight: 700;
+    letter-spacing: 4px;
+    text-transform: uppercase;
+    color: var(--cyan);
+    text-shadow: var(--glow-cyan);
+  }
+
+  .logo-icon {
+    width: 36px; height: 36px;
+    border: 2px solid var(--cyan);
+    border-radius: 6px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 18px;
+    box-shadow: var(--glow-cyan);
+  }
+
+  .header-right {
+    display: flex; align-items: center; gap: 20px;
+  }
+
+  .status-pill {
+    display: flex; align-items: center; gap: 8px;
+    padding: 6px 16px;
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 12px;
+    letter-spacing: 2px;
+  }
+
+  .status-dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    animation: pulse 2s infinite;
+  }
+
+  .dot-online { background: var(--green); box-shadow: var(--glow-green); }
+  .dot-offline { background: var(--red); box-shadow: var(--glow-red); }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.4; }
+  }
+
+  .admin-link {
+    color: var(--dim);
+    text-decoration: none;
+    font-size: 13px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    transition: color 0.2s;
+  }
+  .admin-link:hover { color: var(--cyan); }
+
+  /* Main layout */
+  .main {
+    display: grid;
+    grid-template-columns: 1fr 380px;
+    gap: 24px;
+    width: 100%;
+    max-width: 1100px;
+    padding: 30px 20px;
+    position: relative;
+    z-index: 5;
+  }
+
+  /* Camera panel */
+  .camera-panel {
+    position: relative;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+    background: var(--panel);
+    aspect-ratio: 4/3;
+  }
+
+  .camera-feed {
+    width: 100%; height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+
+  #canvas-overlay {
+    position: absolute;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    pointer-events: none;
+  }
+
+  .camera-label {
+    position: absolute;
+    top: 16px; left: 16px;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 3px;
+    color: var(--cyan);
+    text-transform: uppercase;
+    display: flex; align-items: center; gap: 8px;
+  }
+
+  .rec-dot {
+    width: 8px; height: 8px;
+    background: var(--red);
+    border-radius: 50%;
+    animation: pulse 1s infinite;
+  }
+
+  .scan-line {
+    position: absolute;
+    left: 0; right: 0;
+    height: 2px;
+    background: linear-gradient(90deg, transparent, var(--cyan), transparent);
+    animation: scan 3s linear infinite;
+    opacity: 0.6;
+  }
+
+  @keyframes scan {
+    0% { top: 0; }
+    100% { top: 100%; }
+  }
+
+  .corner {
+    position: absolute;
+    width: 20px; height: 20px;
+    border-color: var(--cyan);
+    border-style: solid;
+    opacity: 0.6;
+  }
+  .corner-tl { top: 10px; left: 10px; border-width: 2px 0 0 2px; }
+  .corner-tr { top: 10px; right: 10px; border-width: 2px 2px 0 0; }
+  .corner-bl { bottom: 10px; left: 10px; border-width: 0 0 2px 2px; }
+  .corner-br { bottom: 10px; right: 10px; border-width: 0 2px 2px 0; }
+
+  /* Right panel */
+  .side-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  /* Door status */
+  .door-card {
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 24px;
+    background: var(--panel);
+    text-align: center;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .door-card::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(circle at 50% 0%, rgba(0,212,255,0.05) 0%, transparent 70%);
+  }
+
+  .door-icon {
+    font-size: 52px;
+    margin-bottom: 12px;
+    display: block;
+    filter: drop-shadow(0 0 10px currentColor);
+    transition: all 0.4s;
+  }
+
+  .door-status-text {
+    font-size: 28px;
+    font-weight: 700;
+    letter-spacing: 6px;
+    text-transform: uppercase;
+    margin-bottom: 6px;
+    transition: all 0.4s;
+  }
+
+  .door-sub {
+    font-size: 13px;
+    color: var(--dim);
+    letter-spacing: 2px;
+    font-family: 'Share Tech Mono', monospace;
+  }
+
+  .locked { color: var(--red); text-shadow: var(--glow-red); }
+  .unlocked { color: var(--green); text-shadow: var(--glow-green); }
+
+  /* Recognition result */
+  .result-card {
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+    background: var(--panel);
+    min-height: 100px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+  }
+
+  .result-label {
+    font-size: 11px;
+    letter-spacing: 3px;
+    color: var(--dim);
+    text-transform: uppercase;
+    margin-bottom: 10px;
+    font-family: 'Share Tech Mono', monospace;
+  }
+
+  .result-name {
+    font-size: 26px;
+    font-weight: 700;
+    letter-spacing: 2px;
+  }
+
+  .result-confidence {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 13px;
+    color: var(--dim);
+    margin-top: 4px;
+  }
+
+  .confidence-bar {
+    height: 3px;
+    background: var(--border);
+    border-radius: 2px;
+    margin-top: 10px;
+    overflow: hidden;
+  }
+
+  .confidence-fill {
+    height: 100%;
+    width: 0%;
+    background: var(--cyan);
+    border-radius: 2px;
+    transition: width 0.5s ease;
+    box-shadow: 0 0 8px var(--cyan);
+  }
+
+  /* Controls */
+  .controls-card {
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+    background: var(--panel);
+  }
+
+  .ctrl-label {
+    font-size: 11px;
+    letter-spacing: 3px;
+    color: var(--dim);
+    text-transform: uppercase;
+    margin-bottom: 14px;
+    font-family: 'Share Tech Mono', monospace;
+  }
+
+  .btn {
+    width: 100%;
+    padding: 13px;
+    border: 1px solid;
+    border-radius: 8px;
+    font-family: 'Rajdhani', sans-serif;
+    font-size: 16px;
+    font-weight: 600;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: all 0.2s;
+    margin-bottom: 10px;
+    background: transparent;
+  }
+
+  .btn-primary {
+    border-color: var(--cyan);
+    color: var(--cyan);
+  }
+  .btn-primary:hover {
+    background: rgba(0,212,255,0.1);
+    box-shadow: var(--glow-cyan);
+  }
+  .btn-primary:active { transform: scale(0.98); }
+
+  .btn-stop {
+    border-color: var(--red);
+    color: var(--red);
+  }
+  .btn-stop:hover {
+    background: rgba(255,34,68,0.1);
+    box-shadow: var(--glow-red);
+  }
+
+  .btn:disabled {
+    opacity: 0.3;
+    cursor: not-allowed;
+  }
+
+  /* Activity log */
+  .log-card {
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px 20px;
+    background: var(--panel);
+    flex: 1;
+  }
+
+  .log-items {
+    max-height: 140px;
+    overflow-y: auto;
+  }
+
+  .log-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 7px 0;
+    border-bottom: 1px solid rgba(13,42,58,0.5);
+    font-size: 13px;
+    font-family: 'Share Tech Mono', monospace;
+  }
+  .log-item:last-child { border-bottom: none; }
+
+  .log-dot {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+
+  .log-grant { color: var(--green); }
+  .log-deny { color: var(--red); }
+  .log-info { color: var(--cyan); }
+
+  /* Alert banner */
+  .alert-banner {
+    position: fixed;
+    top: 20px;
+    left: 50%;
+    transform: translateX(-50%);
+    padding: 14px 28px;
+    border-radius: 8px;
+    font-size: 16px;
+    font-weight: 600;
+    letter-spacing: 2px;
+    z-index: 1000;
+    display: none;
+    animation: slideDown 0.3s ease;
+  }
+
+  @keyframes slideDown {
+    from { opacity: 0; transform: translateX(-50%) translateY(-20px); }
+    to { opacity: 1; transform: translateX(-50%) translateY(0); }
+  }
+
+  .alert-granted {
+    background: rgba(0,255,136,0.15);
+    border: 1px solid var(--green);
+    color: var(--green);
+    box-shadow: var(--glow-green);
+  }
+
+  .alert-denied {
+    background: rgba(255,34,68,0.15);
+    border: 1px solid var(--red);
+    color: var(--red);
+    box-shadow: var(--glow-red);
+  }
+
+  ::-webkit-scrollbar { width: 4px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+  @media (max-width: 768px) {
+    .main { grid-template-columns: 1fr; }
+    .header { padding: 16px 20px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="alert-banner" id="alertBanner"></div>
+
+<header class="header">
+  <div class="logo">
+    <div class="logo-icon">🔒</div>
+    FACELOCK
+  </div>
+  <div class="header-right">
+    <div class="status-pill">
+      <div class="status-dot dot-online" id="sysStatusDot"></div>
+      <span id="sysStatusText">ONLINE</span>
+    </div>
+    <a href="/admin" class="admin-link">Admin →</a>
+  </div>
+</header>
+
+<main class="main">
+  <!-- Camera -->
+  <div class="camera-panel">
+    <video id="videoEl" class="camera-feed" autoplay playsinline muted></video>
+    <canvas id="canvas-overlay"></canvas>
+    <div class="camera-label">
+      <div class="rec-dot"></div>
+      LIVE FEED · CAM-01
+    </div>
+    <div class="scan-line" id="scanLine" style="display:none"></div>
+    <div class="corner corner-tl"></div>
+    <div class="corner corner-tr"></div>
+    <div class="corner corner-bl"></div>
+    <div class="corner corner-br"></div>
+  </div>
+
+  <!-- Side panel -->
+  <div class="side-panel">
+    <!-- Door status -->
+    <div class="door-card">
+      <span class="door-icon locked" id="doorIcon">🔒</span>
+      <div class="door-status-text locked" id="doorStatusText">LOCKED</div>
+      <div class="door-sub" id="doorSub">AWAITING AUTHORIZATION</div>
+    </div>
+
+    <!-- Recognition result -->
+    <div class="result-card">
+      <div class="result-label">// Recognition Result</div>
+      <div class="result-name" id="resultName" style="color: var(--dim);">—</div>
+      <div class="result-confidence" id="resultConf">Match confidence: —</div>
+      <div class="confidence-bar">
+        <div class="confidence-fill" id="confBar"></div>
+      </div>
+    </div>
+
+    <!-- Controls -->
+    <div class="controls-card">
+      <div class="ctrl-label">// Controls</div>
+      <button class="btn btn-primary" id="startBtn" onclick="startRecognition()">
+        ▶ START SCAN
+      </button>
+      <button class="btn btn-stop" id="stopBtn" onclick="stopRecognition()" disabled>
+        ■ STOP SCAN
+      </button>
+    </div>
+
+    <!-- Live log -->
+    <div class="log-card">
+      <div class="ctrl-label">// Live Activity</div>
+      <div class="log-items" id="logItems">
+        <div class="log-item">
+          <div class="log-dot" style="background: var(--cyan)"></div>
+          <span class="log-info">System ready</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<script>
+  let stream = null;
+  let recognizing = false;
+  let scanInterval = null;
+  const video = document.getElementById('videoEl');
+  const canvas = document.getElementById('canvas-overlay');
+  const ctx = canvas.getContext('2d');
+
+  async function startRecognition() {
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480 } });
+      video.srcObject = stream;
+      await video.play();
+      recognizing = true;
+      document.getElementById('startBtn').disabled = true;
+      document.getElementById('stopBtn').disabled = false;
+      document.getElementById('scanLine').style.display = 'block';
+      addLog('Scan started', 'info');
+      scanInterval = setInterval(captureAndRecognize, 1500);
+    } catch(e) {
+      addLog('Camera error: ' + e.message, 'deny');
+    }
+  }
+
+  function stopRecognition() {
+    recognizing = false;
+    clearInterval(scanInterval);
+    if (stream) stream.getTracks().forEach(t => t.stop());
+    stream = null;
+    document.getElementById('startBtn').disabled = false;
+    document.getElementById('stopBtn').disabled = true;
+    document.getElementById('scanLine').style.display = 'none';
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    addLog('Scan stopped', 'info');
+  }
+
+  async function captureAndRecognize() {
+    if (!recognizing || !video.srcObject) return;
+
+    const offscreen = document.createElement('canvas');
+    offscreen.width = video.videoWidth;
+    offscreen.height = video.videoHeight;
+    offscreen.getContext('2d').drawImage(video, 0, 0);
+    const b64 = offscreen.toDataURL('image/jpeg', 0.85);
+
+    try {
+      const res = await fetch('/api/recognize', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ image: b64 })
+      });
+      const data = await res.json();
+
+      if (data.status === 'no_face') {
+        setResult('—', null, null);
+        return;
+      }
+
+      if (data.status === 'ok' && data.faces && data.faces.length > 0) {
+        const face = data.faces[0];
+        drawBbox(face, offscreen.width, offscreen.height);
+        setResult(face.name, face.confidence, face.matched);
+
+        if (face.matched) {
+          showAlert(`✓ ACCESS GRANTED — ${face.name}`, 'granted');
+          setDoorStatus(false);
+          addLog(`Granted: ${face.name} (${face.confidence}%)`, 'grant');
+          setTimeout(() => setDoorStatus(true), 5000);
+        } else {
+          showAlert('✗ ACCESS DENIED — UNKNOWN FACE', 'denied');
+          addLog(`Denied: Unknown (${face.confidence}%)`, 'deny');
+        }
+      }
+    } catch(e) {
+      addLog('API error', 'deny');
+    }
+  }
+
+  function drawBbox(face, srcW, srcH) {
+    canvas.width = canvas.offsetWidth;
+    canvas.height = canvas.offsetHeight;
+    const scaleX = canvas.width / srcW;
+    const scaleY = canvas.height / srcH;
+    const { top, right, bottom, left } = face.bbox;
+    const x = left * scaleX;
+    const y = top * scaleY;
+    const w = (right - left) * scaleX;
+    const h = (bottom - top) * scaleY;
+    const color = face.matched ? '#00ff88' : '#ff2244';
+
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 2;
+    ctx.shadowColor = color;
+    ctx.shadowBlur = 10;
+
+    // Corners only
+    const cs = 20;
+    ctx.beginPath();
+    ctx.moveTo(x, y + cs); ctx.lineTo(x, y); ctx.lineTo(x + cs, y);
+    ctx.moveTo(x + w - cs, y); ctx.lineTo(x + w, y); ctx.lineTo(x + w, y + cs);
+    ctx.moveTo(x + w, y + h - cs); ctx.lineTo(x + w, y + h); ctx.lineTo(x + w - cs, y + h);
+    ctx.moveTo(x + cs, y + h); ctx.lineTo(x, y + h); ctx.lineTo(x, y + h - cs);
+    ctx.stroke();
+
+    // Label
+    ctx.font = "bold 13px 'Share Tech Mono', monospace";
+    ctx.fillStyle = color;
+    ctx.fillText(`${face.name} · ${face.confidence}%`, x, y - 8);
+  }
+
+  function setResult(name, conf, matched) {
+    document.getElementById('resultName').textContent = name;
+    document.getElementById('resultName').style.color =
+      matched === true ? 'var(--green)' : matched === false ? 'var(--red)' : 'var(--dim)';
+    document.getElementById('resultConf').textContent =
+      conf !== null ? `Match confidence: ${conf}%` : 'Match confidence: —';
+    document.getElementById('confBar').style.width = conf !== null ? `${conf}%` : '0%';
+  }
+
+  function setDoorStatus(locked) {
+    const icon = document.getElementById('doorIcon');
+    const text = document.getElementById('doorStatusText');
+    const sub = document.getElementById('doorSub');
+    icon.textContent = locked ? '🔒' : '🔓';
+    icon.className = `door-icon ${locked ? 'locked' : 'unlocked'}`;
+    text.textContent = locked ? 'LOCKED' : 'UNLOCKED';
+    text.className = `door-status-text ${locked ? 'locked' : 'unlocked'}`;
+    sub.textContent = locked ? 'AWAITING AUTHORIZATION' : 'ACCESS GRANTED · 5s';
+  }
+
+  function showAlert(msg, type) {
+    const el = document.getElementById('alertBanner');
+    el.textContent = msg;
+    el.className = `alert-banner alert-${type}`;
+    el.style.display = 'block';
+    setTimeout(() => el.style.display = 'none', 3000);
+  }
+
+  function addLog(msg, type) {
+    const colors = { grant: 'var(--green)', deny: 'var(--red)', info: 'var(--cyan)' };
+    const container = document.getElementById('logItems');
+    const now = new Date().toLocaleTimeString();
+    const item = document.createElement('div');
+    item.className = 'log-item';
+    item.innerHTML = `<div class="log-dot" style="background:${colors[type]}"></div>
+      <span style="color:${colors[type]}">${now} · ${msg}</span>`;
+    container.prepend(item);
+    if (container.children.length > 20) container.lastChild.remove();
+  }
+
+  // Poll status
+  async function pollStatus() {
+    try {
+      const res = await fetch('/api/status');
+      const data = await res.json();
+      setDoorStatus(data.door_locked);
+    } catch(e) {}
+  }
+  setInterval(pollStatus, 3000);
+</script>
+
+</body>
+</html>

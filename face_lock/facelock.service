@@ -1,0 +1,15 @@
+[Unit]
+Description=AI Face Recognition Door Lock
+After=network.target
+
+[Service]
+User=pi
+WorkingDirectory=/home/pi/face_lock
+ExecStart=/home/pi/face_lock/venv/bin/python app.py
+Restart=always
+RestartSec=5
+Environment=SECRET_KEY=change-this-to-random-string
+Environment=ADMIN_PASSWORD=admin123
+
+[Install]
+WantedBy=multi-user.target
